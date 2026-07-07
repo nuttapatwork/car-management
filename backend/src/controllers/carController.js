@@ -3,7 +3,7 @@ const pool = require('../config/db');
 const carController = {
   // 1. เพิ่มข้อมูลรถยนต์ (Create)
   createCar: async (req, res) => {
-    const { license_plate, brand, model, note } = req.body;
+    const { license_plate, brand, model, remark } = req.body;
     try {
       // ตรวจสอบว่ามีการส่งทะเบียนรถมาหรือไม่
       if (!license_plate || !brand || !model) {
@@ -11,8 +11,8 @@ const carController = {
       }
 
       const result = await pool.query(
-        'INSERT INTO cars (license_plate, brand, model, note) VALUES ($1, $2, $3, $4) RETURNING *',
-        [license_plate, brand, model, note]
+        'INSERT INTO cars (license_plate, brand, model, remark) VALUES ($1, $2, $3, $4) RETURNING *',
+        [license_plate, brand, model, remark]
       );
       res.status(201).json({ message: 'เพิ่มข้อมูลรถยนต์สำเร็จ', data: result.rows[0] });
     } catch (err) {
@@ -53,11 +53,11 @@ const carController = {
   // 4. แก้ไขข้อมูลรถยนต์ (Update)
   updateCar: async (req, res) => {
     const { id } = req.params;
-    const { license_plate, brand, model, note } = req.body;
+    const { license_plate, brand, model, remark } = req.body;
     try {
       const result = await pool.query(
-        'UPDATE cars SET license_plate = $1, brand = $2, model = $3, note = $4, updated_at = CURRENT_TIMESTAMP WHERE id = $5 RETURNING *',
-        [license_plate, brand, model, note, id]
+        'UPDATE cars SET license_plate = $1, brand = $2, model = $3, remark = $4, updated_at = CURRENT_TIMESTAMP WHERE id = $5 RETURNING *',
+        [license_plate, brand, model, remark, id]
       );
 
       if (result.rows.length === 0) {

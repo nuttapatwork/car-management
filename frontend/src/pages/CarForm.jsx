@@ -1,33 +1,78 @@
 import { useState, useEffect } from 'react';
 import { useNavigate, useParams, Link } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
-import { ArrowLeft, Save, Loader2 } from 'lucide-react';
+import {
+  ArrowLeft,
+  Loader2,
+  AlertTriangle,
+  Save,
+  IdCard,
+  Car as CarIcon,
+  StickyNote,
+} from 'lucide-react';
 import api from '../services/api';
 
-export default function CarForm() {
-  const { id } = useParams(); // ดึง id จาก URL
-  const navigate = useNavigate();
-  const isEditMode = Boolean(id); // ถ้ามี id แปลว่าเป็นโหมดแก้ไข
+const inputClass = 'field-input w-full pl-4 pr-4 rounded-lg border bg-white text-[15px] outline-none';
 
-  // ตั้งค่า react-hook-form
+function SectionHeader({ icon: Icon, title, hint }) {
+  return (
+    <div className="flex items-center gap-2.5 mb-4">
+      <span
+        className="flex items-center justify-center w-8 h-8 rounded-lg shrink-0"
+        style={{ background: 'var(--accent-tint)', color: 'var(--accent-deep)' }}
+      >
+        <Icon size={16} />
+      </span>
+      <div>
+        <p className="font-semibold text-sm" style={{ color: 'var(--ink)' }}>{title}</p>
+        {hint && <p className="text-xs" style={{ color: 'var(--ink-faint)' }}>{hint}</p>}
+      </div>
+    </div>
+  );
+}
+
+function Field({ label, required, error, hint, children }) {
+  return (
+    <div className="space-y-1.5">
+      <label className="text-sm font-semibold" style={{ color: 'var(--ink)' }}>
+        {label} {required && <span style={{ color: 'var(--accent)' }}>*</span>}
+      </label>
+      {children}
+      {error ? (
+        <p className="text-xs font-medium flex items-center gap-1" style={{ color: 'var(--danger)' }}>
+          <AlertTriangle size={12} /> {error}
+        </p>
+      ) : hint ? (
+        <p className="text-xs" style={{ color: 'var(--ink-faint)' }}>{hint}</p>
+      ) : null}
+    </div>
+  );
+}
+
+export default function CarForm() {
+  const { id } = useParams();
+  const navigate = useNavigate();
+  const isEditMode = Boolean(id);
+
   const {
     register,
     handleSubmit,
     reset,
+    watch,
     formState: { errors, isSubmitting },
   } = useForm();
 
   const [loadingData, setLoadingData] = useState(isEditMode);
   const [errorMessage, setErrorMessage] = useState('');
 
-  // ถ้าเป็นโหมดแก้ไข ให้ดึงข้อมูลเดิมมาใส่ฟอร์ม
+  const plateValue = watch('license_plate');
+
   useEffect(() => {
     if (isEditMode) {
       const fetchCarDetails = async () => {
         try {
           const response = await api.get(`/cars/${id}`);
-          // เอาข้อมูลที่ได้มาใส่ในฟอร์มด้วยคำสั่ง reset ของ react-hook-form
-          reset(response.data.data); 
+          reset(response.data.data);
           setLoadingData(false);
         } catch (err) {
           setErrorMessage('ไม่สามารถดึงข้อมูลรถยนต์ได้');
@@ -38,131 +83,138 @@ export default function CarForm() {
     }
   }, [id, reset, isEditMode]);
 
-  // ฟังก์ชันจัดการเมื่อกด Submit Form
   const onSubmit = async (data) => {
     try {
       setErrorMessage('');
       if (isEditMode) {
-        // โหมดแก้ไข: ใช้ PUT
         await api.put(`/cars/${id}`, data);
       } else {
-        // โหมดเพิ่ม: ใช้ POST
         await api.post('/cars', data);
       }
-      // บันทึกสำเร็จ ให้เด้งกลับไปหน้าลิสต์
       navigate('/cars');
     } catch (err) {
-      // ดึงข้อความ error จาก backend ถ้ามี
       const errorMsg = err.response?.data?.error || 'เกิดข้อผิดพลาดในการบันทึกข้อมูล';
       setErrorMessage(errorMsg);
     }
   };
 
-  if (loadingData) {
-    return <div className="p-8 text-center text-gray-500 flex justify-center items-center gap-2">
-      <Loader2 className="animate-spin" /> กำลังโหลดข้อมูล...
-    </div>;
-  }
+  const borderFor = (field) => ({ borderColor: errors[field] ? 'var(--danger)' : 'var(--line)' });
 
   return (
-    <div className="max-w-2xl mx-auto p-4 md:p-6">
-      {/* ส่วนหัว */}
-      <div className="flex items-center gap-4 mb-6">
-        <Link to="/cars" className="p-2 bg-gray-100 hover:bg-gray-200 rounded-full transition text-gray-600">
-          <ArrowLeft size={20} />
+    <div className="max-w-3xl mx-auto space-y-6">
+      {/* Header */}
+      <div className="flex items-center gap-3">
+        <Link to="/cars" className="icon-btn" aria-label="กลับไปหน้ารายการ">
+          <ArrowLeft size={16} />
         </Link>
-        <h1 className="text-2xl font-bold text-gray-800">
-          {isEditMode ? 'แก้ไขข้อมูลรถยนต์' : 'เพิ่มรถยนต์คันใหม่'}
+        <h1 className="font-display font-bold text-xl" style={{ color: 'var(--ink)' }}>
+          {isEditMode ? 'แก้ไขข้อมูลรถยนต์' : 'เพิ่มรถยนต์ใหม่'}
         </h1>
       </div>
 
-      {/* ฟอร์มกรอกข้อมูล */}
-      <div className="bg-white rounded-lg shadow border border-gray-200 p-6">
-        
-        {errorMessage && (
-          <div className="mb-4 p-3 bg-red-50 text-red-600 border border-red-200 rounded-md text-sm">
-            {errorMessage}
-          </div>
-        )}
-
-        <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-          {/* ช่องกรอก: ทะเบียนรถ */}
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">ทะเบียนรถ <span className="text-red-500">*</span></label>
-            <input
-              type="text"
-              placeholder="เช่น 1กข 1234 กทม"
-              className={`w-full p-2.5 border rounded-lg focus:ring-2 focus:outline-none transition ${
-                errors.license_plate ? 'border-red-500 focus:ring-red-200' : 'border-gray-300 focus:ring-blue-200 focus:border-blue-500'
-              }`}
-              {...register('license_plate', { required: 'กรุณากรอกทะเบียนรถ' })}
-            />
-            {errors.license_plate && <p className="text-red-500 text-xs mt-1">{errors.license_plate.message}</p>}
-          </div>
-
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {/* ช่องกรอก: ยี่ห้อ */}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">ยี่ห้อ <span className="text-red-500">*</span></label>
-              <input
-                type="text"
-                placeholder="เช่น Toyota, Honda"
-                className={`w-full p-2.5 border rounded-lg focus:ring-2 focus:outline-none transition ${
-                  errors.brand ? 'border-red-500 focus:ring-red-200' : 'border-gray-300 focus:ring-blue-200 focus:border-blue-500'
-                }`}
-                {...register('brand', { required: 'กรุณากรอกยี่ห้อรถ' })}
-              />
-              {errors.brand && <p className="text-red-500 text-xs mt-1">{errors.brand.message}</p>}
-            </div>
-
-            {/* ช่องกรอก: รุ่น */}
-            <div>
-              <label className="block text-sm font-medium text-gray-700 mb-1">รุ่น <span className="text-red-500">*</span></label>
-              <input
-                type="text"
-                placeholder="เช่น Yaris, Civic"
-                className={`w-full p-2.5 border rounded-lg focus:ring-2 focus:outline-none transition ${
-                  errors.model ? 'border-red-500 focus:ring-red-200' : 'border-gray-300 focus:ring-blue-200 focus:border-blue-500'
-                }`}
-                {...register('model', { required: 'กรุณากรอกรุ่นรถ' })}
-              />
-              {errors.model && <p className="text-red-500 text-xs mt-1">{errors.model.message}</p>}
-            </div>
-          </div>
-
-          {/* ช่องกรอก: หมายเหตุ */}
-          <div>
-            <label className="block text-sm font-medium text-gray-700 mb-1">หมายเหตุ (ถ้ามี)</label>
-            <textarea
-              rows="3"
-              placeholder="ระบุข้อมูลเพิ่มเติมเกี่ยวกับรถคันนี้..."
-              className="w-full p-2.5 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-200 focus:border-blue-500 focus:outline-none transition"
-              {...register('note')}
-            ></textarea>
-          </div>
-
-          {/* ปุ่มบันทึก */}
-          <div className="pt-4 flex justify-end gap-3">
-            <Link
-              to="/cars"
-              className="px-5 py-2.5 bg-gray-100 hover:bg-gray-200 text-gray-700 rounded-lg font-medium transition"
+      {loadingData ? (
+        <div
+          className="flex items-center justify-center gap-3 py-24 rounded-xl"
+          style={{ background: 'var(--surface)', border: '1px solid var(--line)', color: 'var(--ink-soft)' }}
+        >
+          <Loader2 className="animate-spin" size={20} />
+          <span className="text-sm">กำลังโหลดข้อมูล...</span>
+        </div>
+      ) : (
+        <form onSubmit={handleSubmit(onSubmit)} className="space-y-5">
+          {errorMessage && (
+            <div
+              className="flex items-start gap-3 rounded-lg p-4"
+              style={{ background: 'var(--danger-tint)', border: '1px solid #f4c9c4' }}
             >
+              <AlertTriangle size={18} style={{ color: 'var(--danger)' }} className="shrink-0 mt-0.5" />
+              <p className="text-sm font-medium" style={{ color: 'var(--danger)' }}>{errorMessage}</p>
+            </div>
+          )}
+
+          {/* Section 1 — registration */}
+          <div
+            className="rounded-xl p-6"
+            style={{ background: 'var(--surface)', border: '1px solid var(--line)' }}
+          >
+            <SectionHeader icon={IdCard} title="ข้อมูลทะเบียน" hint="เลขทะเบียนที่ใช้ระบุตัวรถคันนี้" />
+            <div className="grid grid-cols-1 sm:grid-cols-[1fr_140px] gap-4 sm:items-start">
+              <Field label="ทะเบียนรถ" required error={errors.license_plate && 'กรุณากรอกทะเบียนรถ'}>
+                <input
+                  {...register('license_plate', { required: true })}
+                  placeholder="เช่น กข 1234"
+                  className={inputClass}
+                  style={borderFor('license_plate')}
+                />
+              </Field>
+              <div>
+                <p className="text-sm font-semibold mb-1.5 sm:opacity-0 sm:select-none" style={{ color: 'var(--ink)' }}>
+                  ตัวอย่าง
+                </p>
+                <div className="flex sm:justify-center">
+                  <span className={plateValue ? 'plate-badge' : 'plate-badge plate-badge--ghost'}>
+                    {plateValue || 'ตัวอย่าง'}
+                  </span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Section 2 — vehicle details */}
+          <div
+            className="rounded-xl p-6"
+            style={{ background: 'var(--surface)', border: '1px solid var(--line)' }}
+          >
+            <SectionHeader icon={CarIcon} title="รายละเอียดรถ" hint="ยี่ห้อ รุ่น ของตัวรถ" />
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <Field label="ยี่ห้อ" required error={errors.brand && 'กรุณากรอกยี่ห้อ'}>
+                <input
+                  {...register('brand', { required: true })}
+                  placeholder="เช่น Toyota"
+                  className={inputClass}
+                  style={borderFor('brand')}
+                />
+              </Field>
+              <Field label="รุ่น" required error={errors.model && 'กรุณากรอกรุ่น'}>
+                <input
+                  {...register('model', { required: true })}
+                  placeholder="เช่น Corolla Cross"
+                  className={inputClass}
+                  style={borderFor('model')}
+                />
+              </Field>
+            </div>
+          </div>
+
+          {/* Section 3 — notes */}
+          <div
+            className="rounded-xl p-6"
+            style={{ background: 'var(--surface)', border: '1px solid var(--line)' }}
+          >
+            <SectionHeader icon={StickyNote} title="หมายเหตุ" hint="บันทึกเพิ่มเติมเกี่ยวกับรถคันนี้" />
+            <Field label="รายละเอียด" hint="เช่น ประวัติการซ่อมบำรุง, ผู้ใช้งานประจำ ฯลฯ">
+              <textarea
+                {...register('remark')}
+                rows="4"
+                placeholder="พิมพ์รายละเอียดที่นี่..."
+                className={`${inputClass} py-3 resize-none`}
+                style={{ borderColor: 'var(--line)' }}
+              />
+            </Field>
+          </div>
+
+          {/* Actions */}
+          <div className="flex justify-end gap-3">
+            <Link to="/cars" className="btn-ghost">
               ยกเลิก
             </Link>
-            <button
-              type="submit"
-              disabled={isSubmitting}
-              className="px-5 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-medium transition flex items-center gap-2 disabled:bg-blue-400 disabled:cursor-not-allowed"
-            >
-              {isSubmitting ? (
-                <><Loader2 size={18} className="animate-spin" /> กำลังบันทึก...</>
-              ) : (
-                <><Save size={18} /> บันทึกข้อมูล</>
-              )}
+            <button type="submit" disabled={isSubmitting} className="btn-primary">
+              {isSubmitting ? <Loader2 className="animate-spin" size={18} /> : <Save size={18} />}
+              บันทึกข้อมูล
             </button>
           </div>
         </form>
-      </div>
+      )}
     </div>
   );
 }
